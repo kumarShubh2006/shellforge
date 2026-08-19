@@ -1,58 +1,143 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
 #include <readline/readline.h>
 #include <readline/history.h>
 
 #include "lexer.h"
-#include "token.h"
+#include "parser.h"
+
 
 int main(void)
 {
-    char *input;
-    token_list list;
+    printf("====================================\n");
+    printf("            Shellforge\n");
+    printf("    A Unix Style Shell written in C\n");
+    printf("====================================\n");
 
-    printf("=====================================\n");
-    printf("           Shellforge\n");
-    printf("     A Unix Style Shell written in C\n");
-    printf("=====================================\n");
 
     while (1)
     {
-        input = readline("shellforge$ ");
+        /*
+         * Read command
+         */
 
-        /* Ctrl + D */
-        if (input == NULL)
+        char *line =
+            readline("shellforge$ ");
+
+
+        /*
+         * Ctrl + D
+         */
+
+        if (line == NULL)
         {
-            printf("\n");
+            printf("\nGoodbye!\n");
             break;
         }
 
-        /* Ignore empty commands */
-        if (strlen(input) == 0)
+
+        /*
+         * Empty line
+         */
+
+        if (strlen(line) == 0)
         {
-            free(input);
+            free(line);
             continue;
         }
 
-        /* Exit command */
-        if (strcmp(input, "exit") == 0)
+
+        /*
+         * Add to history
+         */
+
+        add_history(line);
+
+
+        /*
+         * --------------------
+         * LEXER
+         * --------------------
+         */
+
+        token_list tokens;
+
+        token_list_init(&tokens);
+
+        lexer(
+            line,
+            &tokens
+        );
+
+
+        /*
+         * Print tokens
+         */
+
+        token_print(
+            &tokens
+        );
+
+
+        /*
+         * --------------------
+         * PARSER
+         * --------------------
+         */
+
+        pipeline p;
+
+        if (!parse(
+                &tokens,
+                &p
+            ))
         {
-            free(input);
+            free(line);
+            continue;
+        }
+
+
+        /*
+         * --------------------
+         * PRINT PIPELINE
+         * --------------------
+         */
+
+        pipeline_print(&p);
+
+
+        /*
+         * --------------------
+         * EXIT
+         * --------------------
+         */
+
+        if (
+            p.command_count == 1 &&
+            p.commands[0].argc > 0 &&
+            strcmp(
+                p.commands[0].argv[0],
+                "exit"
+            ) == 0
+        )
+        {
+            free(line);
+
+            printf("Exiting...\n");
+
             break;
         }
 
-        /* Save command in history */
-        add_history(input);
 
-        /* Send command to lexer */
-        lexer(input, &list);
+        /*
+         * Free input line
+         */
 
-        /* Display tokens */
-        token_print(&list);
-
-        free(input);
+        free(line);
     }
+
 
     return 0;
 }
